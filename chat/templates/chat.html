@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chat</title>
+</head>
+<body>
+
+<h2>Real-Time Chat</h2>
+
+<h3>Users</h3>
+<ul id="users"></ul>
+
+<p id="selectedUser">Selected User: None</p>
+
+<hr>
+
+<input type="text" id="messageInput">
+<button onclick="sendMessage()">Send</button>
+
+<ul id="messages"></ul>
+
+<script>
+
+let socket = null;
+
+let selectedUserId = null;
+let selectedUsername = null;
+
+// 🔥 IMPORTANT: set logged-in user here (replace with real login user later)
+let currentUser = "sree";
+
+// Load users
+fetch("http://127.0.0.1:8000/api/users/")
+.then(res => res.json())
+.then(users => {
+
+    const userList = document.getElementById("users");
+
+    users.forEach(user => {
+
+        const li = document.createElement("li");
+        li.textContent = user.username;
+        li.style.cursor = "pointer";
+
+        li.onclick = function () {
+
+            selectedUserId = user.id;
+            selectedUsername = user.username;
+
+            document.getElementById("selectedUser").innerText =
+                "Selected User: " + selectedUsername;
+
+            // close old socket
+            if (socket) {
+                socket.close();
+            }
+
+            // 🔥 create SAME room for both users
+            let room = "chat_" + [currentUser, selectedUsername].sort().join("_");
+
+            console.log("Room:", room);
+
+            socket = new WebSocket(
+                `ws://127.0.0.1:8000/ws/chat/${room}/`
+            );
+
+            socket.onopen = function () {
+                console.log("Connected");
+            };
+
+            socket.onmessage = function (e) {
+
+                const data = JSON.parse(e.data);
+
+                const li = document.createElement("li");
+
+                li.innerText = data.sender + ": " + data.message;
+
+                document.getElementById("messages").appendChild(li);
+            };
+
+            socket.onclose = function () {
+                console.log("Disconnected");
+            };
+        };
+
+        userList.appendChild(li);
+    });
+
+});
+
+function sendMessage() {
+
+    const input = document.getElementById("messageInput");
+
+    if (!socket) {
+        alert("Please select a user first");
+        return;
+    }
+
+    if (input.value.trim() === "") return;
+
+    socket.send(JSON.stringify({
+        message: input.value,
+        sender: currentUser,
+        receiver: selectedUsername
+    }));
+
+    input.value = "";
+}
+
+</script>
+
+</body>
+</html>
